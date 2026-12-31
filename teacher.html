@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ใครเข้าเล่น · Campus Quest</title>
+<style>
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:linear-gradient(160deg,#ffe29a,#ffb3a7 55%,#8fdcff);min-height:100vh;color:#23404f}
+main{max-width:640px;margin:0 auto;padding:16px}.box{background:#fff8e1;border:3px solid #fff;border-radius:18px;padding:14px;margin-bottom:12px;box-shadow:0 4px 14px #0002}
+h1{font-size:22px;margin:4px 0 12px}input,button{font:inherit;padding:10px 14px;border-radius:12px;border:2px solid #7fd3ff}button{background:#ffd23f;border-color:#e8a900;font-weight:700;cursor:pointer}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px 4px;border-bottom:1px solid #f0dfae}.n{font-size:30px;font-weight:800}.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;max-height:40vh;overflow-y:auto;-webkit-overflow-scrolling:touch;margin-top:8px;padding:2px}.days button{min-height:60px;padding:6px 8px;border:3px solid #7fd3ff;background:#fff;color:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.3}.days button b{font-size:19px}.days button[aria-pressed=true]{background:#ffd23f;border-color:#e8a900}.days .wide{grid-column:1/-1;border-color:#1f9b65}.scroll{overflow-x:auto}
+</style></head><body><main>
+<h1>👩‍🏫 ใครเข้าเล่น · Campus Quest</h1>
+<div class="box" id="pick" hidden><b>📅 กดเลือกวันที่อยากดู</b><div class="days" id="days"></div></div>
+<div class="box" id="lock" hidden>📅 อยากเลือกดูวันย้อนหลัง หรือดูจำนวนคนทั้งหมด ให้เปิดหน้านี้ด้วย<b>ลิงก์ส่วนตัวของครู</b>หนึ่งครั้ง (ลิงก์ที่มี #k= ต่อท้าย) หรือเปิดเกมแล้วกดปุ่ม <b>สำหรับครู</b></div>
+<div class="box" id="out">กำลังเปิด…</div>
+</main><script>
+const URL_='https://script.google.com/macros/s/AKfycbweiEcgAe5favnnozy82R9OiZUJ7tJNB87IGGf-DUaBYobT-2x-SzL6hDtzCl1NpMI0CA/exec', $=id=>document.getElementById(id);
+let key='', timer=0, busy=false;
+const el=(tag,text)=>{ const e=document.createElement(tag); if(text!==undefined) e.textContent=text; return e; };
+const say=t=>{ $('out').textContent=t; };
+async function load(){
+  if(busy) return; busy=true;
+  try{
+    const j=await (await fetch(URL_,{method:'POST',body:JSON.stringify({kind:'online',key})})).json();
+    if(j.error==='key'){ key=''; rows=null; day=''; $('pick').hidden=true; $('lock').hidden=false; try{ localStorage.removeItem('cq-teacher'); }catch(e){} setTimeout(load,300); return say('กำลังโหลดใหม่…'); }
+    if(!j.ok||!j.list){ if(!day) say('ยังใช้ไม่ได้: ต้อง Deploy Apps Script เวอร์ชันใหม่ก่อนค่ะ'); return; }
+    show(j.list,j.full);
+  }catch(e){ if(!day) say('โหลดไม่สำเร็จ จะลองใหม่เอง'); }
+  finally{ busy=false; }
+}
+/* 📅 who came in on a chosen day. Offered only after the private link has been accepted, because it lists full names. Every visit is already a row with its time in the sheet */
+let day='', rows=null, at=0, getting=false;
+const BKK={timeZone:'Asia/Bangkok'}, dayOf=t=>new Date(new Date(t).getTime()+252e5).toISOString().slice(0,10);   // Thai date = UTC+7, the same on every phone
+const dn=d=>new Date(d+'T12:00:00+07:00').toLocaleDateString('th-TH',Object.assign({weekday:'short',day:'numeric',month:'short',year:'numeric'},BKK));
+const tm=t=>new Date(t).toLocaleTimeString('th-TH',Object.assign({hour:'2-digit',minute:'2-digit'},BKK));
+const keyOf=r=>[String(r.room).trim(),String(r.num).trim(),String(r.name).trim().toLowerCase().replace(/\s+/g,' ')].join('|');
+function byDay(){ const D=new Map(); rows.filter(r=>Date.parse(r.created_at)>864e5).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at))).forEach(r=>{
+  const d=dayOf(r.created_at), room=String(r.room).trim(), k=keyOf(r);
+  if(!D.has(d)) D.set(d,new Map()); const M=D.get(d); if(!M.has(k)) M.set(k,{room,num:r.num,name:r.name,first:r.created_at}); M.get(k).last=r.created_at; }); return D; }
+/* everybody since the first record, each name + class + number once */
+function everyone(){ const M=new Map(); byDay().forEach(day_=>day_.forEach((p,k)=>{ const q=M.get(k); if(!q) M.set(k,{...p,days:1}); else { q.days++; if(Date.parse(p.first)<Date.parse(q.first)) q.first=p.first; if(Date.parse(p.last)>Date.parse(q.last)) q.last=p.last; } })); return [...M.values()]; }
+function fill(){ const D=byDay(), today=dayOf(Date.now()), days=[...new Set([today,...D.keys()])].sort().reverse(), box=$('days'), at_=box.scrollTop;
+  const btn=(v,t,n,cls)=>{ const b=el('button'); b.type='button'; if(cls) b.className=cls; b.setAttribute('aria-pressed',v===day); b.appendChild(el('span',t)); if(n!==null) b.appendChild(el('b',n+' คน')); b.onclick=()=>pickDay(v); return b; };
+  box.replaceChildren(btn('','🟢 ออนไลน์ตอนนี้',null,'wide'),btn('all','👥 ดูทั้งหมด (ตั้งแต่ทำเกมมา)',everyone().length,'wide'),...days.map(d=>btn(d,(d===today?'วันนี้ · ':'')+dn(d),(D.get(d)||new Map()).size)));
+  box.scrollTop=at_; $('pick').hidden=false; $('lock').hidden=true; }
+function pickDay(v){ day=v; fill(); if(!day){ say('กำลังโหลด…'); load(); return; } if(Date.now()-at>60000){ say('กำลังโหลด…'); loadPast(); } else showDay(); }
+async function loadPast(){
+  if(getting) return; getting=true;
+  try{ const j=await (await fetch(URL_+'?action=list&unit=U3-CampusQuest')).json(); if(!j.ok) throw new Error(j.error); if(!key) return; rows=j.rows||[]; at=Date.now(); fill(); if(day) showDay(); }
+  catch(e){ if(day) say('โหลดข้อมูลย้อนหลังไม่สำเร็จ ลองเลือกวันอีกครั้ง'); }
+  finally{ getting=false; }
+}
+function showAll(){
+  const L=everyone().sort((a,b)=>String(a.room).localeCompare(String(b.room),'th',{numeric:true})||(parseInt(a.num)||0)-(parseInt(b.num)||0));
+  const n=el('div',L.length+' คน'); n.className='n';
+  const t=el('table'), h=el('tr'); ['ลำดับ','ชื่อ','ชั้น','เลขที่','เล่นกี่วัน'].forEach(x=>h.appendChild(el('th',x))); t.appendChild(h);
+  L.forEach((p,i)=>{ const r=el('tr'); [i+1,p.name,p.room,p.num,p.days].forEach(x=>r.appendChild(el('td',x))); t.appendChild(r); });
+  const w=el('div'); w.className='scroll'; w.appendChild(t);
+  const since=[...byDay().keys()].sort()[0];
+  $('out').replaceChildren(el('div','👥 ตั้งแต่ทำเกมมา มีคนเล่นแล้ว'),n,...(L.length?[w]:[el('div','ยังไม่มีผู้เล่น')]),el('small','คนเดิมนับครั้งเดียว (ดูจากชื่อ ชั้น เลขที่)'+(since?' · มีข้อมูลตั้งแต่ '+dn(since):'')));
+}
+function showDay(){
+  if(day==='all') return showAll();
+  const L=[...(byDay().get(day)||new Map()).values()].sort((a,b)=>Date.parse(a.first)-Date.parse(b.first));
+  const n=el('div',L.length+' คน'); n.className='n';
+  const t=el('table'), h=el('tr'); ['ลำดับ','เข้าครั้งแรก','ชื่อ','ชั้น','เลขที่','ล่าสุด'].forEach(x=>h.appendChild(el('th',x))); t.appendChild(h);
+  L.forEach((p,i)=>{ const r=el('tr'); [i+1,tm(p.first),p.name,p.room,p.num,tm(p.last)].forEach(x=>r.appendChild(el('td',x))); t.appendChild(r); });
+  const w=el('div'); w.className='scroll'; w.appendChild(t);
+  $('out').replaceChildren(el('div','📅 '+dn(day)),n,...(L.length?[w]:[el('div','ยังไม่มีคนเข้าเล่นในวันนี้')]),el('small','คนที่เข้าก่อนอยู่บนสุด · นับทุกคนที่เปิดเกมในวันที่เลือก'));
+}
+function show(list,full){
+  if(full&&!rows) loadPast();
+  if(!full){ $('pick').hidden=true; $('lock').hidden=false; }
+  if(day) return;
+  if(!full){ const n=el('div',list.length+' คน'); n.className='n'; $('out').replaceChildren(n,...list.map(p=>el('div','🟢 '+p.name)),el('small','อัปเดต '+new Date().toLocaleTimeString('th-TH')+' · รีเฟรชเองทุก 30 วินาที')); return; }
+  list.sort((a,b)=>String(a.room).localeCompare(String(b.room),'th',{numeric:true})||(parseInt(a.num)||0)-(parseInt(b.num)||0));
+  const n=el('div',list.length+' คน'); n.className='n';
+  const t=el('table'), h=el('tr'); ['ชั้น','เลขที่','ชื่อ','กำลังเล่น'].forEach(x=>h.appendChild(el('th',x))); t.appendChild(h);
+  list.forEach(p=>{ const r=el('tr'); [p.room,p.num,p.name,p.code?'👫 ห้อง '+p.code:'🧍 คนเดียว'].forEach(x=>r.appendChild(el('td',x))); t.appendChild(r); });
+  $('out').replaceChildren(n,t,el('small','อัปเดต '+new Date().toLocaleTimeString('th-TH')+' · รีเฟรชเองทุก 30 วินาที · ช้ากว่าจริงได้ราว 1–2 นาที'));
+}
+function start(k){ key=k; say('กำลังโหลด…'); load(); clearInterval(timer); timer=setInterval(()=>{ if(!document.hidden) load(); },30000); }
+/* 🔗 the teacher's private link carries the code after #, so there is nothing to type; this device then remembers it */
+const fromLink=()=>{ const m=/^#k=([\w-]+)$/.exec(location.hash); if(!m) return ''; try{ localStorage.setItem('cq-teacher',m[1]); }catch(e){} history.replaceState(null,'',location.pathname); return m[1]; };
+let saved=fromLink(); if(!saved) try{ saved=localStorage.getItem('cq-teacher')||''; }catch(e){}
+start(saved);
+addEventListener('hashchange',()=>{ const k=fromLink(); if(k) start(k); });
+</script></body></html>
