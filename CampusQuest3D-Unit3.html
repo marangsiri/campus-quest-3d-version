@@ -18,7 +18,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <script>
 /* same link, always the newest game: if the browser kept an old copy, load the new one before play starts */
-window.CQ_BUILD='3D 01/01/2027 10:45';
+window.CQ_BUILD='3D 01/01/2027 17:42';
 (function(){ if(!/^http/.test(location.protocol)) return; var busy=false;
   function check(){ var sp=document.getElementById('splash'); if(busy||(sp&&sp.classList.contains('hide'))) return; busy=true;
     fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(function(r){ busy=false; var lm=r.ok&&r.headers.get('last-modified'); if(!lm) return;
@@ -6031,9 +6031,9 @@ function goInside(id){ const city=id.startsWith('city_')?id.slice(5):'', W=city&
   el.innerHTML=`<img class="ibg" src="${IMG[city?'t_home_city_'+city:'i_'+id]}" alt=""><div class="ifloor" id="iFloor"></div>
    ${city?staff.map((w,i)=>`<button class="istaff${w.mine?' mine':''}" data-w="${w.k}" style="left:${CITY_X[staff.length][i]}%;top:${LY.ny}%"><img src="${IMG[w.k]||''}" alt=""><span><b>${esc(w.th)}</b><small class="en">${esc(w.en)} ${esc(w.name)}</small>${w.mine?'<small>⭐ สายงานเรา</small>':''}</span></button>`).join('')
      :`<img class="ich inpc" src="${IMG['n_'+I.npc]||PORT[I.npc]||''}" style="left:${LY.nx}%;top:${LY.ny}%" alt="">`}
-   ${L.PETS.map((p,i)=>`<img class="ich idog" id="iDog${i}" src="${IMG['d'+p.id]||IMG[p.id]||''}" style="left:${city?44+i*14:40+i*14}%;top:${city?97:80}%" alt="">`).join('')}
-   ${S.partner&&IMG[S.partner]?`<img class="ich ipart" id="iPart" src="${IMG[S.partner]}" style="left:${city?41:38}%;top:${city?95:76}%" alt="">`:''}
-   <img class="ich ime" id="iMe" src="${myImg()}" style="left:${city?50:47}%;top:${city?96:74}%" alt="">
+   ${L.PETS.map((p,i)=>`<img class="ich idog" id="iDog${i}" src="${IMG['d'+p.id]||IMG[p.id]||''}" style="left:${city?44+i*14:40+i*14}%;top:${city?97:93}%" alt="">`).join('')}
+   ${S.partner&&IMG[S.partner]?`<img class="ich ipart" id="iPart" src="${IMG[S.partner]}" style="left:${city?41:38}%;top:${city?95:89}%" alt="">`:''}
+   <img class="ich ime" id="iMe" src="${myImg()}" style="left:${city?50:47}%;top:${city?96:88}%" alt="">
    <div class="ititle"><span class="pill">${city?W.ic:I.bus?'🚌':'🏛️'} <span class="en">${esc(I.en[0].toUpperCase()+I.en.slice(1))}</span> · ${esc(I.th)}</span><span class="pill" style="font-size:12px">${city?`แตะคนเพื่อรับภารกิจ 🪙 ${WORK.PAY} (สายเรา 2 เท่า) · รับได้คนละ 1 ครั้งต่อวัน`:'แตะพื้นเพื่อเดิน · แตะไอคอนเพื่อทำกิจกรรม'}</span></div>
    ${I.spots.map((sp,i)=>`<button class="ispot" data-i="${i}" style="left:${sp.x}%;top:${sp.y}%"><span>${sp.ic}</span><b class="en">${esc(sp.en)}</b><small>${esc(sp.th)}</small></button>`).join('')}
    ${city?FUN.spots(city):''}
@@ -8083,7 +8083,7 @@ var VEH3D={on:false};
 
   /* two arms from the shoulders to the handlebar (or steering wheel), in each player's sleeve colour */
   const SLEEVE={ton:[0x8fdcae,true], pakin:[0xbcb7b4], fah:[0x7eaee6], mali:[0xf5a9c1]}, SKIN=0xf6c4a4, UP=new THREE.Vector3(0,1,0);
-  const flatMat=c=>new THREE.MeshLambertMaterial({color:new THREE.Color(c).multiplyScalar(.5),emissive:c,emissiveIntensity:.32});
+  const flatMat=c=>warmFlat(new THREE.MeshLambertMaterial(),c);
   const rod=(m,a,b)=>{ const d=b.clone().sub(a), len=d.length()||.001; m.position.copy(a).addScaledVector(d,.5); m.quaternion.setFromUnitVectors(UP,d.divideScalar(len)); m.scale.y=len; };
   function reach(v,c,n){
     const [col,short]=SLEEVE[n]||[0xf5a9c1];
@@ -8091,8 +8091,8 @@ var VEH3D={on:false};
       return { up:part(new THREE.CylinderGeometry(.11,.15,1,14)), low:part(new THREE.CylinderGeometry(.09,.11,1,14)), sh:part(new THREE.SphereGeometry(.16,16,12)), el:part(new THREE.SphereGeometry(.11,14,10)), hand:part(new THREE.SphereGeometry(.15,16,12)) }; }));
     v.g.updateMatrixWorld(true);
     arms.forEach((a,i)=>{ const bone=c.bones[i?'hold':'wave']; if(!bone) return; const s=i?1:-1;
-      [a.up,a.sh].forEach(m=>m.material.color.set(col).multiplyScalar(.5)); [a.up,a.sh].forEach(m=>m.material.emissive.set(col));
-      const sc=short?SKIN:col; [a.low,a.el].forEach(m=>{ m.material.color.set(sc).multiplyScalar(.5); m.material.emissive.set(sc); });
+      [a.up,a.sh].forEach(m=>warmFlat(m.material,col));
+      const sc=short?SKIN:col; [a.low,a.el].forEach(m=>warmFlat(m.material,sc));
       const S0=v.body.worldToLocal(bone.getWorldPosition(new THREE.Vector3())); S0.x+=s*.06;
       const [obj,at]=v.grips[i], H1=v.body.worldToLocal(obj.localToWorld(new THREE.Vector3(...at)));
       const E=S0.clone().lerp(H1,.5); E.x+=s*.22; E.y-=.22;
@@ -8218,8 +8218,9 @@ CH3D.get=n=>{ if(n in CH3D.who) return CH3D.who[n]; CH3D.who[n]=null;
     const model=gltf.scene, bones={}, rest={}, holder=new THREE.Group(); holder.add(model);
     model.traverse(o=>{ if(o.isBone){ bones[o.name]=o; rest[o.name]={q:o.quaternion.clone(), inv:o.getWorldQuaternion(new THREE.Quaternion()).invert()}; }
       if(o.isMesh){ const map=o.material.map, flat=o.material.color.clone(); if(map) map.anisotropy=8;   // no picture: one plain colour (a hood edge)
-        o.material=map?new THREE.MeshLambertMaterial({map,color:0xb4b4b4,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.34,side:THREE.DoubleSide})
-          :new THREE.MeshLambertMaterial({color:flat.clone().multiplyScalar(.46),emissive:flat,emissiveIntensity:.34,side:THREE.DoubleSide});
+        /* warm and bright, close to the painted people beside us; white clothes stay under full white */
+        o.material=map?new THREE.MeshLambertMaterial({map,color:0xbab2ac,emissive:0xfff3ec,emissiveMap:map,emissiveIntensity:.54,side:THREE.DoubleSide})
+          :warmFlat(new THREE.MeshLambertMaterial({side:THREE.DoubleSide}),flat);
         o.frustumCulled=false; o.castShadow=false; } });
     /* turn a bone by an angle about a direction of the figure itself: x = its side, y = up, z = its front */
     const A=new THREE.Vector3(), Q=new THREE.Quaternion();
@@ -8275,6 +8276,8 @@ const showCard=(u,on)=>{ u.card.layers.set(on?0:31); u.card.children.forEach(c=>
     else c.turn('wave', 0, 0, Math.sin(t*7)*.2*Math.max(0,Math.sin(t*.8)));
   });
 })();
+/* a plain colour lit the same way as the painted skin of the models (also used for the arms on vehicles) */
+function warmFlat(m,c){ m.color.set(c).multiply(new THREE.Color(0xbab2ac)); m.emissive.set(c).multiply(new THREE.Color(0xfff3ec)); m.emissiveIntensity=.54; return m; }
 
 /* ---------------- painted pictures -> real solid 3D shapes, 3D version only ----------------
    A shape is carved from its own pictures: the front outline gives the width of every row, the side outline gives the depth.
@@ -8777,6 +8780,16 @@ var IN3D={on:false};
   /* the fifteen places of a trip are open squares: a floor up to where the view begins, nothing standing on it */
   'cnx_doi cnx_gate cnx_market pkt_beach pkt_cape pkt_town kr_palace kr_tower kr_hanok ldn_ben ldn_bridge ldn_palace usa_liberty usa_square usa_bridge'.split(' ').forEach(k=>ROOM['t_'+k]={h:42,fl:57,items:[]});
 
+  /* the row on the plane: three seats with depth and the seat backs of the row in front. We sit in them.
+     band: where the screen is taller than the picture, plain ceiling above and plain seat blue below, as before */
+  ROOM.t_cabin_row={h:40,fl:56,band:true,seat:{D:16.2,hip:.605},sel:'#seat img.sppl,#seat img.sdog',items:[
+    [100,0,'0,66.3 100,66.3 100,100 0,100'],
+    [67,0,'17.3,46.8 21.6,46.4 21.4,34 23,29.5 26.5,27.2 35.5,27 38.5,28.8 39.8,33 39.9,46.5 42,47 42,51.5 41.4,52 41.4,66 17.6,66 17.6,52 17.3,51'],
+    [67,0,'42.2,47 40.9,46 40.7,34 42.3,29.5 45.8,27.2 54.8,27 57.8,28.8 59.1,33 59.2,46.5 61.8,47 61.8,51.5 61.2,52 61.2,66 42.2,66'],
+    [67,0,'62,47 60.2,46 60,34 61.6,29.5 65,27.2 74.2,27 77.2,28.8 78.5,33 78.6,46.5 82.4,47 82.6,51.5 82,52 82,66 62,66']]};
+  /* the river: open water up to the far bank; a solid yacht floats on it */
+  ROOM.t_park_river={h:32,fl:39,boat:true,sel:'#pkRow img.ppl,#pkRow img.dg',items:[]};
+
   const T3=THREE, cam3=new T3.Camera(), sc=new T3.Scene();
   sc.add(new T3.HemisphereLight(0xe6f4ff,0xd6e4b8,1.3)); { const d=new T3.DirectionalLight(0xfff0d2,1.75); d.position.set(3,6,5); sc.add(d); }
   const blobT=(()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'), g=x.createRadialGradient(32,32,2,32,32,31); g.addColorStop(0,'rgba(90,45,15,.5)'); g.addColorStop(.6,'rgba(90,45,15,.26)'); g.addColorStop(1,'rgba(90,45,15,0)'); x.fillStyle=g; x.fillRect(0,0,64,64); return new T3.CanvasTexture(c); })();
@@ -8790,9 +8803,9 @@ var IN3D={on:false};
     return k||null; }
 
   /* ---- the room ---- */
-  const shader=(tex,h,A)=>new T3.ShaderMaterial({side:T3.DoubleSide,uniforms:{t:{value:tex},uH:{value:h},uA:{value:A}},
+  const shader=(tex,h,A,band)=>new T3.ShaderMaterial({side:T3.DoubleSide,uniforms:{t:{value:tex},uH:{value:h},uA:{value:A},uB:{value:band?1:0}},
     vertexShader:'attribute float shade; varying vec3 vW; varying float vS; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vS=shade; gl_Position=projectionMatrix*viewMatrix*w; }',
-    fragmentShader:`uniform sampler2D t; uniform float uH; uniform float uA; varying vec3 vW; varying float vS; void main(){ float D=max(.1,-vW.z); vec2 q=vec2(.5+${F.toFixed(3)}*vW.x/(D*uA), 1.-(uH+${F.toFixed(3)}*(${CH0.toFixed(3)}-vW.y)/D)); q=1.-abs(1.-mod(q,2.)); gl_FragColor=vec4(texture2D(t,q).rgb*(1.-vS),1.); }`});
+    fragmentShader:`uniform sampler2D t; uniform float uH; uniform float uA; uniform float uB; varying vec3 vW; varying float vS; void main(){ float D=max(.1,-vW.z); vec2 q=vec2(.5+${F.toFixed(3)}*vW.x/(D*uA), 1.-(uH+${F.toFixed(3)}*(${CH0.toFixed(3)}-vW.y)/D)); if(uB>.5&&(q.y>1.||q.y<0.)){ gl_FragColor=vec4(q.y>1.?vec3(.902,.741,.580):vec3(.161,.263,.498),1.); return; } q=1.-abs(1.-mod(q,2.)); gl_FragColor=vec4(texture2D(t,q).rgb*(1.-vS),1.); }`});
   const texOfCv=c=>{ const t=new T3.CanvasTexture(c); t.anisotropy=4; t.generateMipmaps=false; t.minFilter=T3.LinearFilter; return t; };
   const geo=(P,S)=>{ const g=new T3.BufferGeometry(); g.setAttribute('position',new T3.Float32BufferAttribute(P,3)); g.setAttribute('shade',new T3.Float32BufferAttribute(S||new Array(P.length/3).fill(0),1)); return g; };
   /* the picture behind the furniture: each piece is painted over from what is around it (left, right, above, below),
@@ -8812,7 +8825,7 @@ var IN3D={on:false};
     const A=img.width/img.height, h=R.h/100, fl=R.fl/100, depth=v=>CH0*F/(Math.max(.02,v-h)), at=(u,v,D)=>[(u-.5)*A*D/F, CH0-(v-h)*D/F, -D];
     const items=R.items.map(([b,f,s])=>{ const p=s.split(' ').map(q=>q.split(',').map(n=>+n/100)); return {b:b/100,f:f/100,p,x0:Math.min(...p.map(q=>q[0])),x1:Math.max(...p.map(q=>q[0]))}; });
     const plain=document.createElement('canvas'); plain.width=img.width; plain.height=img.height; plain.getContext('2d').drawImage(img,0,0);
-    const tF=texOfCv(plain), tB=texOfCv(behind(img,items.map(i=>i.p))), mF=shader(tF,h,A), mB=shader(tB,h,A), g=new T3.Group(); mB.depthWrite=mB.depthTest=false;   // floor and walls are always the farthest: drawn first, never over a thing
+    const tF=texOfCv(plain), tB=texOfCv(behind(img,items.map(i=>i.p))), mF=shader(tF,h,A,R.band), mB=shader(tB,h,A,R.band), g=new T3.Group(); mB.depthWrite=mB.depthTest=false;   // floor and walls are always the farthest: drawn first, never over a thing
     let nq=0; const quad=(a,b,c,d,m)=>{ const o=new T3.Mesh(geo([...a,...b,...c,...a,...c,...d]),m); o.frustumCulled=false; o.renderOrder=-20+nq++; g.add(o); };
     const Db=depth(fl), wide=Db*A, top=D=>CH0+(h+.35)*D/F, near=2;
     quad([-wide,0,-near],[wide,0,-near],[wide,0,-Db],[-wide,0,-Db],mB);            // floor
@@ -8830,11 +8843,11 @@ var IN3D={on:false};
       const P=[], S=[]; for(const t of tris) for(const i of t){ P.push(...front[i]); S.push(0); }
       for(const [a,b] of edge.values()){ const a1=at(pts[a][0],pts[a][1],D+thick), b1=at(pts[b][0],pts[b][1],D+thick); P.push(...front[a],...front[b],...b1,...front[a],...b1,...a1); S.push(.05,.05,.12,.05,.12,.12); }
       const o=new T3.Mesh(geo(P,S),mF); o.frustumCulled=false; g.add(o); }
-    return {key,g,h,A,fl,mx:R.mx/100,items,Db,iw:img.width,ih:img.height,depth,free:()=>{ g.traverse(o=>o.geometry&&o.geometry.dispose()); mF.dispose(); mB.dispose(); tF.dispose(); tB.dispose(); }}; }
+    return {key,g,h,A,fl,seat:R.seat,boat:R.boat,sel:R.sel,mx:R.mx/100,items,Db,iw:img.width,ih:img.height,depth,free:()=>{ g.traverse(o=>o.geometry&&o.geometry.dispose()); mF.dispose(); mB.dispose(); tF.dispose(); tB.dispose(); }}; }
 
   /* ---- the people ---- */
   const figs=new Set(), face=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
-  function drop(f){ if(f.m){ sc.remove(f.m); f.m.material.dispose(); f.m=null; } if(f.glb){ if(f.glb.holder.parent===sc) sc.remove(f.glb.holder); f.glb=null; } sc.remove(f.sh); figs.delete(f); if(f.el) f.el.__fig=null; }
+  function drop(f){ if(f.m){ sc.remove(f.m); f.m.material.dispose(); f.m=null; } if(f.glb){ if(f.glb.holder.parent===sc) sc.remove(f.glb.holder); f.glb=null; } sc.remove(f.sh); figs.delete(f); if(f.el){ f.el.classList.remove('in3d'); f.el.__fig=null; } }   // a dropped figure gives its flat picture back
   function figure(el){ let f=el.__fig; if(f) return f; f=el.__fig={el,yaw:0,ph:Math.random()*6,amp:0,idle:9,x:null,z:0,sh:new T3.Mesh(blobG,blobM)}; f.sh.renderOrder=-1; sc.add(f.sh); figs.add(f); return f; }
   const dressed=()=>{ const n=CH[S.char].img, look=CR&&CR.lookKey(); return !look&&IMG[n]&&sig(myImg())===sig(IMG[n])&&!(TEXC[n]||{userData:{}}).userData.dye?n:null; };
   function wear(f,c){ if(f.glb===c) return; if(f.m){ sc.remove(f.m); f.m.material.dispose(); f.m=null; f.q=null; } f.glb=c; c.model.scale.setScalar(1); ['wave','hold'].forEach(b=>c.bones[b]&&c.bones[b].scale.setScalar(1)); sc.add(c.holder); }
@@ -8844,31 +8857,95 @@ var IN3D={on:false};
     [['L',s,co],['R',-s,-co]].forEach(([k,sw,fwd])=>{ const hip=-sw*.6*a-.06*a, knee=(Math.max(0,fwd)*1.0+.08)*a; c.turn('leg'+k,hip); c.turn('shin'+k,knee); c.turn('foot'+k,-(hip+knee)*.75); });
     c.turn('body',0,s*.11*a,-s*.03*a); c.turn('head',Math.abs(s)*.04*a,-s*.09*a,Math.sin(t*.9)*.04*(1-a)); c.turn('wave',s*.3*a,0,a>.05?-.35*a:Math.sin(t*7)*.16*Math.max(0,Math.sin(t*.8))); }
 
+  /* ---- the yacht: its shape follows the painted side view, and that painting is on both of its sides ----
+     units are pixels of the picture (1604 x 400); y 0 is the water line */
+  let yacht=null, yachtOn=false;
+  async function buildYacht(){ const img=await SOLID.K.load(IMG.npc_boat); if(!img||yacht) return;
+    const W=img.width, Hh=img.height, cv=document.createElement('canvas'); cv.width=W; cv.height=Hh; const x2=cv.getContext('2d',{willReadFrequently:true}); x2.drawImage(img,0,0);
+    const a=x2.getImageData(0,0,W,Hh).data, kx=W/1604, ky=Hh/400, WL=366, on=(px,py)=>a[(Math.round(py*ky)*W+Math.round(px*kx))*4+3]>140;
+    const lowest=px=>{ for(let y=Math.min(398,WL);y>100;y-=2) if(on(px,y)) return y; return null; }, highest=px=>{ for(let y=56;y<260;y+=2) if(on(px,y)) return y; return null; };
+    const tex=new T3.CanvasTexture(cv); tex.colorSpace=T3.SRGBColorSpace; tex.anisotropy=4;
+    const paint=new T3.MeshBasicMaterial({map:tex,alphaTest:.5,side:T3.DoubleSide}), plain=c=>new T3.MeshLambertMaterial({color:c,emissive:c,emissiveIntensity:.3,side:T3.DoubleSide});
+    const white=plain(0xcfc9c4), deck=plain(0xc79a6c), g=new T3.Group();
+    const strip=(pts,mat)=>{ const P=[], U=[]; for(let i=0;i+1<pts.length;i++){ const [a0,a1]=pts[i], [b0,b1]=pts[i+1]; for(const q of [a0,a1,b1,a0,b1,b0]){ P.push(q[0]-802,WL-q[1],q[2]); U.push(q[0]/1604,1-q[1]/400); } }
+      const geo=new T3.BufferGeometry(); geo.setAttribute('position',new T3.Float32BufferAttribute(P,3)); geo.setAttribute('uv',new T3.Float32BufferAttribute(U,2)); geo.computeVertexNormals(); const m=new T3.Mesh(geo,mat); m.frustumCulled=false; g.add(m); return m; };
+    const top=x=>x<385?248:x<455?248-(x-385)*.5:213, beam=x=>x<90?132:x<1000?150:Math.max(6,150*Math.sqrt(Math.max(0,1-Math.pow((x-1000)/600,2))));
+    const hull=[]; for(let x=26;x<=1596;x+=(x>1350?10:26)){ const b=lowest(x); if(b!==null) hull.push([x,Math.min(b-2,top(x)+2),Math.max(b,top(x)+6),beam(x)]); }
+    for(const s of [1,-1]) strip(hull.map(([x,t,b,w])=>[[x,t,s*w],[x,b,s*w*.93]]),paint);                          // the two sides
+    strip(hull.map(([x,t,b,w])=>[[x,t+2,w],[x,t+2,w-Math.min(w*.4,18)]]),white); strip(hull.map(([x,t,b,w])=>[[x,t+2,-w],[x,t+2,-w+Math.min(w*.4,18)]]),white);   // the rails' flat tops
+    strip(hull.map(([x,t,b,w])=>[[x,290,w*.95],[x,290,-w*.95]]),deck);                                          // the deck we stand on
+    { const [x,t,b,w]=hull[0]; strip([[[x,t,w],[x,b,w*.93]],[[x,t,-w],[x,b,-w*.93]]],white); }                  // the stern
+    const cab=[]; for(let x=66;x<=576;x+=15){ const t=highest(x); if(t!==null&&t<top(x)-4) cab.push([x,t+2,top(x)+4]); }
+    for(const s of [1,-1]) strip(cab.map(([x,t,b])=>[[x,t,s*108],[x,b,s*108]]),paint);
+    strip(cab.map(([x,t])=>[[x,t+1,108],[x,t+1,-108]]),white);                                                  // roof and windscreen
+    { const [x,t,b]=cab[0]; strip([[[x,t,108],[x,b,108]],[[x,t,-108],[x,b,-108]]],white); }
+    const dome=new T3.Mesh(new T3.SphereGeometry(34,20,14),white); dome.scale.y=.62; dome.position.set(276-802,WL-26,0); const stem=new T3.Mesh(new T3.CylinderGeometry(14,18,34,14),white); stem.position.set(276-802,WL-52,0); g.add(dome,stem);
+    for(const s of [20,-20]) strip([[[98,12,s],[118,66,s]],[[150,12,s],[170,64,s]],[[226,62,s],[228,64,s]]],paint);   // the fin
+    yacht=g; }
+  function dockYacht(){ if(yacht&&yacht.parent) sc.remove(yacht); yachtOn=false; }
+
+  /* a figure for the picture its anchor shows now: the model for ourselves, else a shape carved from that picture */
+  function dress(img,isMe,pet){ const f=figure(img), src=img.getAttribute('src'), g=sig(src); if(f.sig!==g){ f.sig=g; f.key=keyOf(src); f.stale=true; }   // a new picture: the old shape stays until the new one is made
+    let c=null; if(isMe&&CH3D){ const nme=dressed(); if(nme) c=CH3D.get(nme); }
+    if(c) wear(f,c); else { if(f.glb){ sc.remove(f.glb.holder); f.glb=null; }
+      if(f.key&&(f.stale||!f.q)){ const q=SOLID.body(f.key,-5,pet); if(q){ if(f.m){ sc.remove(f.m); f.m.material.dispose(); f.m=null; } f.q=q; f.stale=false; } }
+      if(f.q&&!f.m){ f.m=new T3.Mesh(f.q.geo,f.q.mat()); f.m.rotation.order='YXZ'; f.m.frustumCulled=false; sc.add(f.m); } }
+    return f; }
+  /* sitting in a plane seat: hips on the cushion, thighs towards us, shins down behind the row in front */
+  function sit(f,t,H,x,yHip,z,yaw){ if(f.glb){ const c=f.glb; if(c.holder.parent!==sc) sc.add(c.holder); c.holder.visible=true; c.holder.rotation.order='YXZ'; c.holder.rotation.set(0,yaw,0); c.holder.scale.setScalar(H); c.holder.position.set(x,yHip-.34*H,z); c.model.scale.y=1+Math.sin(t*2.2+f.ph)*.008;
+        ['L','R'].forEach(k=>{ c.turn('leg'+k,-1.45); c.turn('shin'+k,1.35); c.turn('foot'+k,.1); }); c.turn('body',0); c.turn('head',0,Math.sin(t*.6+f.ph)*.14,Math.sin(t*.9+f.ph)*.04); c.turn('wave',0,0,Math.sin(t*5)*.12*Math.max(0,Math.sin(t*.5+f.ph))); }
+    else if(f.m){ const q=f.q, h3=H*q.fh, U=f.m.material.userData.u; f.m.visible=true; f.m.scale.set(h3,h3*(1+Math.sin(t*2.1+f.ph)*.007),h3); f.m.rotation.set(0,yaw,0); f.m.position.set(x,yHip-(q.sit-.04)*h3,z);
+        U.uHip.value.x=q.sit; U.uLeg.value.set(-1.45,-1.45,1.3,1.3); } }
+  /* standing (on a deck, or a dog on a seat): still, breathing, turned a little */
+  function still(f,t,H,x,y,z,yaw){ if(f.glb){ f.amp=0; pose(f.glb,f,t,0,H*.95,x,y,z); f.glb.holder.rotation.y=yaw; }
+    else if(f.m){ const q=f.q, h3=H*q.fh, U=f.m.material.userData.u; f.m.visible=true; f.m.scale.set(h3,h3*(1+Math.sin(t*2.1+f.ph)*.008),h3); f.m.rotation.set(0,yaw,0); f.m.position.set(x,y,z); U.uLeg.value.set(0,0,0,0); } }
+
+  /* the plane seats and the river: everybody is placed straight from where the page has its picture. p: where that picture is on the screen */
+  function placed(t,dt,el,R,p,W){ const shown=[], seen=new Set(); let waiting=false; const fp=F*p.h, cx=p.left+p.w/2, X=(px,D)=>(px-cx)*D/fp, Y=(py,D)=>CH0-((py-p.top)/p.h-R.h)*D/F;
+    let boat=null;
+    if(R.boat){ const row=el.querySelector('#pkRow'), hull=row&&row.querySelector('.hull'); if(!yacht){ waiting=true; if(!yachtOn){ yachtOn=true; buildYacht().catch(e=>{ console.warn('inside3d yacht',e); }); } }
+      if(hull){ const r=hull.getBoundingClientRect(), unit=r.width/1604, D=R.depth((r.top+366*unit-p.top)/p.h), u=unit*D/fp; boat={D,u,left:row.classList.contains('left'),mid:D+150*u};   // the near side sits exactly on the painted one
+        if(yacht){ if(yacht.parent!==sc){ sc.add(yacht); yacht.rotation.y=boat.left?Math.PI:0; } const to=boat.left?Math.PI:0; yacht.rotation.y+=(to-yacht.rotation.y)*(1-Math.exp(-dt*5)); yacht.scale.setScalar(u); yacht.position.set(X(r.left+r.width/2,D),0,-boat.mid); } } }
+    el.querySelectorAll(R.sel).forEach(img=>{ const r=img.getBoundingClientRect(); if(!img.complete&&img.getAttribute('src')) waiting=true; if(!r.height||!img.naturalWidth) return;
+      const isMe=img.id==='iMe'||img.classList.contains('ppl'), key=keyOf(img.getAttribute('src'))||'', pet=(img.classList.contains('sdog')||img.classList.contains('dg'))&&!/^kid_|newborn/.test(key);
+      const f=dress(img,isMe,pet); seen.add(f); const ready=!!(f.glb||f.m); shown.push([img,f,ready]); if(f.born===undefined) f.born=t;
+      const fx=r.left+r.width/2, side=Math.sign(p.left+p.w/2-fx); f.sh.visible=false;
+      if(R.boat){ if(!boat) return; const D=boat.mid-(pet?40*boat.u:0), H=r.height*D/fp; still(f,t,H,X(fx,D),Y(r.bottom,D),-D,(boat.left?-.4:.4)); }
+      else if(img.classList.contains('sppl')){ const kid=img.classList.contains('skid'), D=R.seat.D, H=r.height/p.h*(kid?.74:.82)*D/F; sit(f,t,H,X(fx,D),CH0-(R.seat.hip+(kid?.012:0)-R.h)*D/F,-D,side*.16); }
+      else { const lap=(r.bottom-p.top)/p.h>.61, D=R.seat.D-(lap?1.5:.5), H=r.height*D/fp; still(f,t,H,X(fx,D),Y(r.bottom,D),-D,side*.3); } });
+    figs.forEach(f=>{ if(!seen.has(f)) drop(f); });
+    return {shown,waiting}; }
+
   /* ---- every frame ---- */
-  let room3=null, making='', home=null, css=null, sway=0, mine=null;
+  let room3=null, making='', home=null, css=null, sway=0, mine=null, live=null, since=null;   // live: when everybody turned solid; until then everybody stays flat, so a flat one never lies on top of a solid one
   const canvas=renderer.domElement;
   function back(){ if(!home) return; const [par,next,style]=home; canvas.style.cssText=style; par.insertBefore(canvas,next&&next.parentNode===par?next:null); home=null; renderer.setSize(innerWidth,innerHeight); /* the screen may have turned while we were indoors */ }
-  function leave(){ IN3D.on=false; mine=null; figs.forEach(drop); back(); if(room3){ sc.remove(room3.g); room3.free(); room3=null; } const el=document.getElementById('inside'); if(el) el.classList.remove('solid3'); }
-  function frame3(t,dt){ const el=mode==='inside'&&inside&&document.getElementById('inside'), bg=el&&!el.classList.contains('hide')&&el.querySelector('.ibg');
+  function leave(){ IN3D.on=false; mine=null; live=null; since=null; dockYacht(); figs.forEach(drop); back(); if(room3){ sc.remove(room3.g); room3.free(); room3=null; } const el=document.getElementById('inside'); if(el) el.classList.remove('solid3','campus','ibus3','live3'); }
+  function frame3(t,dt){ const el=mode==='inside'&&inside&&document.getElementById('inside'), bg=el&&!el.classList.contains('hide')&&el.querySelector('.ibg,#seat .sbg');
     const key=bg?keyOf(bg.getAttribute('src')):null;
     if(!key||!ROOM[key]){ if(IN3D.on||room3||home) leave(); return; }
-    if(!room3||room3.key!==key){ if(making!==key){ making=key; build(key,IMG[key]).then(r=>{ if(making!==key){ r&&r.free(); return; } making=''; if(!r) return; if(room3){ sc.remove(room3.g); room3.free(); } room3=r; sc.add(r.g); }).catch(e=>{ console.warn('inside3d',e); }); } if(!room3) return; }
-    if(!css){ css=document.createElement('style'); css.textContent='#inside.solid3 .ibg{opacity:0}#inside .in3d{opacity:0!important;filter:none!important}#inside.kfade canvas{opacity:0}#inside canvas{transition:opacity .22s}'; document.head.appendChild(css); }
+    if(!room3||room3.key!==key){ if(room3) leave();   // the next screen of a trip: plain pictures until its own room is ready
+      if(making!==key){ making=key; build(key,IMG[key]).then(r=>{ if(making!==key){ r&&r.free(); return; } making=''; if(!r) return; if(room3){ sc.remove(room3.g); room3.free(); } room3=r; sc.add(r.g); live=null; since=null; }).catch(e=>{ console.warn('inside3d',e); }); } return; }
+    if(!css){ css=document.createElement('style'); css.textContent='#inside.solid3 .ibg{opacity:0}#inside .in3d{opacity:0!important;filter:none!important}#inside.kfade canvas{opacity:0}#inside canvas{transition:opacity .22s}#inside.solid3 .seatwrap{background:none}#inside.solid3 #seat .sbg{opacity:0}#inside.solid3:not(.live3) #seat .sfg{opacity:1}#inside.solid3.live3 #pkRow .hull{opacity:0}#inside.campus.ibus3 .ispot{left:31%!important;top:44%!important}@media (max-aspect-ratio:3/4){#inside.campus .ispot{top:27%!important}#inside.campus.ibus3 .ispot{left:18%!important;top:27%!important}body:has(#inside.city:not(.hide)) #dmBtn,body:has(#inside:not(.hide) .seatwrap) #dmBtn{top:auto!important;bottom:calc(64px + env(safe-area-inset-bottom))!important}}';   /* tall screens: room buttons go up under the title and the friends button goes down, clear of every face */ document.head.appendChild(css); }
     const R=room3, W=innerWidth, H=innerHeight; if(!W||!H) return;
     if(canvas.parentNode!==el){ if(!home) home=[canvas.parentNode,canvas.nextSibling,canvas.style.cssText]; canvas.style.cssText+=';position:absolute;left:0;top:0;pointer-events:none;z-index:0;filter:none'; el.insertBefore(canvas,el.firstChild); }
-    el.classList.add('solid3'); IN3D.on=true;
+    el.classList.add('solid3'); el.classList.toggle('campus',R.key.startsWith('i_')); el.classList.toggle('ibus3',R.key==='i_shuttle'); el.classList.toggle('live3',live!==null); IN3D.on=true;
     /* the same crop as the picture had: cover, centred */
-    const k=Math.max(W/R.iw,H/R.ih), sw=R.iw*k, sh=R.ih*k, ox=(sw-W)/2, oy=(sh-H)/2, cx=W/2, cy=R.h*sh-oy, fp=F*sh;
+    const box=R.seat&&el.querySelector('#seat'), br=box&&box.getBoundingClientRect();   // the seats have their own frame (and it bobs)
+    const k=Math.max(W/R.iw,H/R.ih), sw=br?br.width:R.iw*k, sh=br?br.height:R.ih*k, ox=br?-br.left:(sw-W)/2, oy=br?-br.top:(sh-H)/2, cx=sw/2-ox, cy=R.h*sh-oy, fp=F*sh;
     const me=el.querySelector('#iMe'), lean=me?((parseFloat(me.style.left)||50)-50)/100:0;
     sway+=(lean*.6-sway)*(1-Math.exp(-dt*1.6));
     const dx=IN3D.peek!==undefined?IN3D.peek:sway+Math.sin(t*.33)*.18, dy=Math.sin(t*.24)*.05, Dr=R.Db*.8, n=.5, px=cx+dx*fp/Dr, py=cy-dy*fp/Dr;
     cam3.position.set(dx,CH0+dy,0); cam3.updateMatrixWorld(); cam3.projectionMatrix.makePerspective(-px*n/fp,(W-px)*n/fp,py*n/fp,-(H-py)*n/fp,n,400); cam3.projectionMatrixInverse.copy(cam3.projectionMatrix).invert();
 
-    const seen=new Set();
+    if(since===null) since=t;
+    let shown, waiting;
+    if(R.sel) ({shown,waiting}=placed(t,dt,el,R,{left:-ox,top:-oy,w:sw,h:sh},W));
+    else { const seen=new Set(); shown=[]; waiting=false;
     el.querySelectorAll('img.ich,.istaff img').forEach(img=>{ if(img.id==='iKidH') return; const r=img.getBoundingClientRect(), nw=img.naturalWidth, nh=img.naturalHeight;
+      if(!img.complete&&img.getAttribute('src')) waiting=true;
       if(!r.height||!nw||getComputedStyle(img).display==='none'){ if(img.__fig){ const f=img.__fig; if(f.m) f.m.visible=false; if(f.glb) f.glb.holder.visible=false; f.sh.visible=false; seen.add(f); } return; }
-      const f=figure(img); seen.add(f); const src=img.getAttribute('src'), g=sig(src); if(f.sig!==g){ f.sig=g; f.key=keyOf(src); f.q=null; if(f.m){ sc.remove(f.m); f.m.material.dispose(); f.m=null; } }
-      const id=img.id, pet=id.startsWith('iDog'), isMe=id==='iMe', baby=id==='iKidW'&&FAM&&FAM.kidStage()===1;
+      const f=figure(img); seen.add(f); const id=img.id, pet=id.startsWith('iDog'), isMe=id==='iMe', baby=id==='iKidW'&&FAM&&FAM.kidStage()===1;
       const tall=Math.min(r.height,r.width*nh/nw), fy=r.bottom; let fx=r.left+r.width/2;
       /* a narrow screen squeezes us together: sweetheart and child move out to their own side, so every face shows */
       if((id==='iPart'||id==='iKidW')&&!baby&&mine){ const gap=tall*.38, side=Math.sign((parseFloat(img.style.left)||0)-(parseFloat(me&&me.style.left)||50))||(id==='iPart'?-1:1), d=(fx-mine.fx)*side;
@@ -8881,12 +8958,8 @@ var IN3D={on:false};
       let D=R.depth(v), X=(u*sw-ox-cx)*D/fp, Y=0;
       if(baby&&mine){ D=mine.D-mine.H*.2; const yb=fy; X=(fx-cx)*D/fp; Y=Math.max(0,CH0-(yb-cy)*D/fp); }
       const Hw=tall*(baby?mine?mine.D/D:1:1)*D/fp, z=-D;
-      /* a model for our own character in everyday clothes, else a shape carved from the picture on the page */
-      let c=null; if(isMe&&CH3D){ const nme=dressed(); if(nme) c=CH3D.get(nme); }
-      if(c) wear(f,c); else { if(f.glb){ sc.remove(f.glb.holder); f.glb=null; }
-        if(!f.q&&f.key) f.q=SOLID.body(f.key,-5,pet);
-        if(f.q&&!f.m){ f.m=new T3.Mesh(f.q.geo,f.q.mat()); f.m.rotation.order='YXZ'; f.m.frustumCulled=false; sc.add(f.m); } }
-      const ready=!!(f.glb||f.m); img.classList.toggle('in3d',ready);
+      dress(img,isMe,pet);
+      const ready=!!(f.glb||f.m); shown.push([img,f,ready]); if(f.born===undefined) f.born=t;
       /* facing and walking, from how the anchor moves */
       const vx=f.x===null?0:(X-f.x)/Math.max(dt,.004), vz=f.x===null?0:(z-f.z)/Math.max(dt,.004), sp=Math.hypot(vx,vz), mv=sp>.6&&sp<60; f.x=X; f.z=z;
       f.sp=(f.sp||0)+((mv?sp:0)-(f.sp||0))*Math.min(1,dt*10); f.amp+=((mv?Math.min(1,.4+sp/8):0)-f.amp)*(1-Math.exp(-dt*9)); f.ph+=dt*Math.PI*Math.min(3.3,1.6+f.sp*.25)*(mv?1:.4); f.idle=mv?0:f.idle+dt;
@@ -8900,7 +8973,11 @@ var IN3D={on:false};
         if(!q.soft){ const w=.55*f.amp, kn=.8*f.amp, co=Math.cos(f.ph); U.uLeg.value.set(s*w,-s*w,Math.max(0,-co)*kn,Math.max(0,co)*kn); } wid=h3*Math.max(.34,q.half*1.5); }
       f.sh.visible=ready&&!baby; f.sh.position.set(X,.02,z); f.sh.scale.set(wid*1.5,1,wid*.85);
       if(isMe) mine={X,z,D,H:Hw,v,fx}; });
-    figs.forEach(f=>{ if(!seen.has(f)) drop(f); });
+    figs.forEach(f=>{ if(!seen.has(f)) drop(f); }); }
+    /* all at once when everybody in the room is made (after 4 s in any case); a late arrival waits unseen */
+    if(live===null&&(!R.boat||yacht)&&(!waiting&&shown.length&&shown.every(s=>s[2])||t-since>4)) live=t;   // on the river never before the boat is there
+    for(const [img,f,ready] of shown){ img.classList.toggle('in3d',live!==null&&(ready||f.born>live&&t-f.born<4)); if(live===null){ if(f.m) f.m.visible=false; if(f.glb) f.glb.holder.visible=false; f.sh.visible=false; } }
+    if(R.boat&&yacht) yacht.visible=live!==null; el.classList.toggle('live3',live!==null);
     renderer.render(sc,cam3); }
   anim.push((t,dt)=>{ try{ frame3(t,dt); }catch(e){ console.warn('inside3d',e); leave(); } });
   IN3D.rooms=ROOM; IN3D.figs=figs; IN3D.cam=cam3; IN3D.get=()=>room3;
