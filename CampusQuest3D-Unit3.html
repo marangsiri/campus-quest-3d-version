@@ -18,7 +18,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <script>
 /* same link, always the newest game: if the browser kept an old copy, load the new one before play starts */
-window.CQ_BUILD='3D 01/01/2027 17:42';
+window.CQ_BUILD='3D 01/01/2027 17:57';
 (function(){ if(!/^http/.test(location.protocol)) return; var busy=false;
   function check(){ var sp=document.getElementById('splash'); if(busy||(sp&&sp.classList.contains('hide'))) return; busy=true;
     fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(function(r){ busy=false; var lm=r.ok&&r.headers.get('last-modified'); if(!lm) return;
@@ -8782,7 +8782,7 @@ var IN3D={on:false};
 
   /* the row on the plane: three seats with depth and the seat backs of the row in front. We sit in them.
      band: where the screen is taller than the picture, plain ceiling above and plain seat blue below, as before */
-  ROOM.t_cabin_row={h:40,fl:56,band:true,seat:{D:16.2,hip:.605},sel:'#seat img.sppl,#seat img.sdog',items:[
+  ROOM.t_cabin_row={h:40,fl:56,band:true,seat:{D:16.2,hip:.665},sel:'#seat img.sppl,#seat img.sdog',items:[
     [100,0,'0,66.3 100,66.3 100,100 0,100'],
     [67,0,'17.3,46.8 21.6,46.4 21.4,34 23,29.5 26.5,27.2 35.5,27 38.5,28.8 39.8,33 39.9,46.5 42,47 42,51.5 41.4,52 41.4,66 17.6,66 17.6,52 17.3,51'],
     [67,0,'42.2,47 40.9,46 40.7,34 42.3,29.5 45.8,27.2 54.8,27 57.8,28.8 59.1,33 59.2,46.5 61.8,47 61.8,51.5 61.2,52 61.2,66 42.2,66'],
@@ -8827,7 +8827,7 @@ var IN3D={on:false};
     const plain=document.createElement('canvas'); plain.width=img.width; plain.height=img.height; plain.getContext('2d').drawImage(img,0,0);
     const tF=texOfCv(plain), tB=texOfCv(behind(img,items.map(i=>i.p))), mF=shader(tF,h,A,R.band), mB=shader(tB,h,A,R.band), g=new T3.Group(); mB.depthWrite=mB.depthTest=false;   // floor and walls are always the farthest: drawn first, never over a thing
     let nq=0; const quad=(a,b,c,d,m)=>{ const o=new T3.Mesh(geo([...a,...b,...c,...a,...c,...d]),m); o.frustumCulled=false; o.renderOrder=-20+nq++; g.add(o); };
-    const Db=depth(fl), wide=Db*A, top=D=>CH0+(h+.35)*D/F, near=2;
+    const Db=depth(fl), wide=Db*A, top=D=>CH0+(h+(R.band?2:.35))*D/F, near=2;
     quad([-wide,0,-near],[wide,0,-near],[wide,0,-Db],[-wide,0,-Db],mB);            // floor
     quad([-wide,0,-Db],[wide,0,-Db],[wide,top(Db),-Db],[-wide,top(Db),-Db],mB);   // back wall
     if(R.s){ const [ul,ur,vl,vr]=R.s; for(const [ub,uf,v] of [[ul,0,vl],[ur,100,vr]]){ if(ub===uf) continue; const b=at(ub/100,fl,Db), Df=depth(v/100), f=at(uf/100,v/100,Df);
@@ -8911,8 +8911,8 @@ var IN3D={on:false};
       const f=dress(img,isMe,pet); seen.add(f); const ready=!!(f.glb||f.m); shown.push([img,f,ready]); if(f.born===undefined) f.born=t;
       const fx=r.left+r.width/2, side=Math.sign(p.left+p.w/2-fx); f.sh.visible=false;
       if(R.boat){ if(!boat) return; const D=boat.mid-(pet?40*boat.u:0), H=r.height*D/fp; still(f,t,H,X(fx,D),Y(r.bottom,D),-D,(boat.left?-.4:.4)); }
-      else if(img.classList.contains('sppl')){ const kid=img.classList.contains('skid'), D=R.seat.D, H=r.height/p.h*(kid?.74:.82)*D/F; sit(f,t,H,X(fx,D),CH0-(R.seat.hip+(kid?.012:0)-R.h)*D/F,-D,side*.16); }
-      else { const lap=(r.bottom-p.top)/p.h>.61, D=R.seat.D-(lap?1.5:.5), H=r.height*D/fp; still(f,t,H,X(fx,D),Y(r.bottom,D),-D,side*.3); } });
+      else if(img.classList.contains('sppl')){ const kid=img.classList.contains('skid'), D=R.seat.D, H=r.height/p.h*(kid?.74:.82)*D/F; sit(f,t,H,X(fx,D),CH0-(R.seat.hip-(kid?.012:0)-R.h)*D/F,-D,side*.16); }
+      else { const lap=(r.bottom-p.top)/p.h>.61, D=R.seat.D-(lap?1.5:.5), H=r.height*D/fp; still(f,t,H,X(fx,D),Y(lap?p.top+.685*p.h:r.bottom+.034*p.h,D),-D,side*.3); }   /* on a lap: paws just behind the row in front */ });
     figs.forEach(f=>{ if(!seen.has(f)) drop(f); });
     return {shown,waiting}; }
 
