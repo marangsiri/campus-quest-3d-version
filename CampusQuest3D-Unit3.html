@@ -18,7 +18,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <script>
 /* same link, always the newest game: if the browser kept an old copy, load the new one before play starts */
-window.CQ_BUILD='3D 01/01/2027 18:43';
+window.CQ_BUILD='3D 02/01/2027 23:41';
 (function(){ if(!/^http/.test(location.protocol)) return; var busy=false;
   function check(){ var sp=document.getElementById('splash'); if(busy||(sp&&sp.classList.contains('hide'))) return; busy=true;
     fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(function(r){ busy=false; var lm=r.ok&&r.headers.get('last-modified'); if(!lm) return;
@@ -7953,7 +7953,7 @@ anim.push(()=>CINE&&CINE.tick());
 { const c=$('bCam'); if(c){ const b=document.createElement('button'); b.className='ic'+(CINE.film?'':' off'); b.id='bCine'; b.dataset.l='ฉากหนัง'; b.title='เปิด/ปิดมุมกล้องแบบหนัง'; b.textContent='🎬'; c.after(b);
     b.onclick=()=>{ const f=CINE.toggle(); b.classList.toggle('off',!f); sfx('click'); toast(f?'🎬 มุมกล้องแบบหนัง':'📷 มุมกล้องแบบเดิม'); }; } }
 
-const CQ_MODELS_FILE=["cq3d-models1.js?v=a1081b06", "cq3d-models2.js?v=919a54d6"];
+const CQ_MODELS_FILE=["cq3d-models1.js?v=e7d3677e"];
 /* ---------------- real 3D vehicles and real-feeling driving, 3D version only ----------------
    build3d.py appends this to game.js (before chars3d.js). Prices, speeds and rules are unchanged. */
 
@@ -8213,8 +8213,10 @@ var VEH3D={on:false};
 const CH3D={who:{}, list:null};
 CH3D.files=[].concat(CQ_MODELS_FILE).reduce((p,f)=>p.then(()=>new Promise((ok,no)=>{ const s=document.createElement('script'); s.src=f; s.onload=()=>ok(); s.onerror=()=>no(new Error('models file missing')); document.head.append(s); })),Promise.resolve()).then(()=>window.CQ_GLB||{});   // one file, or several on the web
 CH3D.get=n=>{ if(n in CH3D.who) return CH3D.who[n]; CH3D.who[n]=null;
-  (async()=>{ const [{GLTFLoader},all]=await Promise.all([import('three/addons/loaders/GLTFLoader.js'),CH3D.files]); if(!all[n]) return;
-    const gltf=await new GLTFLoader().parseAsync(Uint8Array.from(atob(all[n]),c=>c.charCodeAt(0)).buffer,'');
+  (async()=>{ const [{GLTFLoader},{DRACOLoader},all]=await Promise.all([import('three/addons/loaders/GLTFLoader.js'),import('three/addons/loaders/DRACOLoader.js'),CH3D.files]); if(!all[n]) return;
+    // the models are packed small (Draco); the unpacker comes from the same place as three.js
+    if(!CH3D.draco) CH3D.draco=new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
+    const gltf=await new GLTFLoader().setDRACOLoader(CH3D.draco).parseAsync(Uint8Array.from(atob(all[n]),c=>c.charCodeAt(0)).buffer,'');
     const model=gltf.scene, bones={}, rest={}, holder=new THREE.Group(); holder.add(model);
     model.traverse(o=>{ if(o.isBone){ bones[o.name]=o; rest[o.name]={q:o.quaternion.clone(), inv:o.getWorldQuaternion(new THREE.Quaternion()).invert()}; }
       if(o.isMesh){ const map=o.material.map, flat=o.material.color.clone(); if(map) map.anisotropy=8;   // no picture: one plain colour (a hood edge)
@@ -8288,6 +8290,16 @@ function SOLID_CORE(THREE,IMG){
   const A={};
   const load=src=>A[src]||(A[src]=new Promise(ok=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=()=>ok(null); i.src=src; }));
   const PAD=.07;
+  /* every see-through point (and the dirty rim of the cut-out) takes the colour of the nearest clean painted point */
+  function spread(y,W,H){ const I=y.getImageData(0,0,W,H), d=I.data, n=W*H, from=new Int32Array(n).fill(-1), A=i=>d[i*4+3];
+    const flow=()=>{ const X=i=>i%W, Y=i=>(i/W)|0, far=(i,f)=>{ const a=X(i)-X(f), b=Y(i)-Y(f); return a*a+b*b; }, go=(i,j)=>{ const f=from[j]; if(f>=0&&(from[i]<0||far(i,f)<far(i,from[i]))) from[i]=f; };
+      for(let r=0;r<H;r++){ for(let x=0;x<W;x++){ const i=r*W+x; if(from[i]===i) continue; if(r){ go(i,i-W); if(x) go(i,i-W-1); if(x<W-1) go(i,i-W+1); } if(x) go(i,i-1); } for(let x=W-2;x>=0;x--){ const i=r*W+x; if(from[i]!==i) go(i,i+1); } }
+      for(let r=H-2;r>=0;r--){ for(let x=0;x<W;x++){ const i=r*W+x; if(from[i]===i) continue; go(i,i+W); if(x) go(i,i+W-1); if(x<W-1) go(i,i+W+1); if(x) go(i,i-1); } for(let x=W-2;x>=0;x--){ const i=r*W+x; if(from[i]!==i) go(i,i+1); } }
+      return far; };
+    for(let r=2;r<H-2;r++) for(let x=2;x<W-2;x++){ const i=r*W+x; if(A(i)>246&&A(i-2)>200&&A(i+2)>200&&A(i-2*W)>200&&A(i+2*W)>200) from[i]=i; }
+    let far=flow(), thin=0; for(let i=0;i<n;i++) if(A(i)>200&&(from[i]<0||far(i,from[i])>14)){ from[i]=i; thin++; }   // thin things (a pole, a strand) keep their own colour
+    if(thin) flow();
+    const u=new Uint32Array(d.buffer), v=u.slice(); for(let i=0;i<n;i++) if(from[i]>=0) u[i]=v[from[i]]|0xff000000; y.putImageData(I,0,0); }
   /* cut a picture to what is painted on it. crop = [x0,y0,x1,y1] in parts of the picture */
   function cutOut(img,crop,maxH){ const [cx0,cy0,cx1,cy1]=crop||[0,0,1,1], W=Math.round(img.width*(cx1-cx0)), H=Math.round(img.height*(cy1-cy0));
     const c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(img,-img.width*cx0,-img.height*cy0);
@@ -8295,9 +8307,7 @@ function SOLID_CORE(THREE,IMG){
     const w=r-l+1, h=b-t+1, s=Math.min(1,(maxH||460)/h), a=new Uint8Array(w*h); for(let j=0;j<h;j++) for(let i=0;i<w;i++) a[j*w+i]=d[((j+t)*W+i+l)*4+3];
     /* the picture with its edge colours carried outwards, so nothing see-through is ever painted on */
     const m=Math.round(h*s*PAD), q=document.createElement('canvas'); q.width=Math.round(w*s)+2*m; q.height=Math.round(h*s)+2*m; const y=q.getContext('2d');
-    const put=(dx,dy)=>y.drawImage(c,l,t,w,h,m+dx,m+dy,w*s,h*s); put(0,0); y.globalCompositeOperation='destination-over';
-    for(const R of [1,2,3,5,8,12,18,26,36]) for(let k=0;k<12;k++) put(Math.cos(k*Math.PI/6)*R,Math.sin(k*Math.PI/6)*R);
-    { const g=document.createElement('canvas'); g.width=1; g.height=24; const e=g.getContext('2d'); e.imageSmoothingQuality='high'; e.drawImage(c,l,t,w,h,0,0,1,24); y.imageSmoothingEnabled=true; for(let k=0;k<6;k++) y.drawImage(g,0,0,1,24,0,0,q.width,q.height); }   // and the row's own colour behind everything
+    y.imageSmoothingQuality='high'; y.drawImage(c,l,t,w,h,m,m,w*s,h*s); spread(y,q.width,q.height);
     return {cv:q,a,w,h,asp:w/h,m:m/(h*s), fh:h/img.height, cx:cx0+(l+w/2)/img.width, by:1-cy0-(b+1)/img.height}; }   // fh, cx, by: how big and where it was in the whole picture
   /* what is painted on each of N rows, from the feet up: [[left,right],..], 1 = the height of the figure, 0 = middle */
   function rows(p,N,gap=.02,least=.012){ const out=[]; for(let n=0;n<N;n++){ const j=Math.min(p.h-1,Math.max(0,Math.round(p.h-1-(n+.5)/N*p.h))), R=[]; let s=-1;
@@ -8339,11 +8349,11 @@ function SOLID_CORE(THREE,IMG){
     return [new THREE.Vector4(f/(s*W), .5+(v.off||0)/W, 1/(s*H), (1-1/s+p.m)/H), v.cut===undefined?-1:v.cut]; }
   function paint(o){ const [af]=lay(o.f), [ab,cb]=lay(o.b), [as,cs]=lay(o.s);
     const U={tF:{value:tex(o.f.p)},tB:{value:tex(o.b&&o.b.p)},tS:{value:tex(o.s&&o.s.p)},aF:{value:af},aB:{value:ab},aS:{value:as},uCut:{value:new THREE.Vector2(cb,cs)},
-      uLeg:{value:new THREE.Vector4(0,0,0,0)},uHip:{value:new THREE.Vector3(o.hip||.3,o.hipz||0,o.soft||.05)},uSway:{value:0},uT:{value:0},uFade:{value:1},uGhost:{value:0},uSplay:{value:0},uSee:{value:o.see?1:0},...ENV,uSoft:{value:o.soft2||.12},uSide:{value:o.side===undefined?.75:o.side}};
+      uLeg:{value:new THREE.Vector4(0,0,0,0)},uHip:{value:new THREE.Vector3(o.hip||.3,o.hipz||0,o.soft||.05)},uSway:{value:0},uT:{value:0},uFade:{value:1},uGhost:{value:0},uSplay:{value:0},uSee:{value:o.see?1:0},...ENV,uSoft:{value:o.soft2||.12},uSide:{value:o.side===undefined?.75:o.side},uFace:{value:new THREE.Vector3(...(o.face||[0,0,0]))}};
     const m=new THREE.MeshBasicMaterial({color:0xffffff}); m.userData.u=U;
     m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,U);
       sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
-        varying vec3 vP0; varying vec3 vN0; varying vec3 vNw; varying vec3 vWp; uniform vec4 uLeg; uniform vec3 uHip; uniform float uSway; uniform float uT; uniform float uSplay;
+        varying vec3 vP0; varying vec3 vN0; varying vec3 vNw; varying vec3 vWp; uniform vec4 uLeg; uniform vec3 uHip; uniform float uSway; uniform float uT; uniform float uSplay; varying float vTurn;
         vec3 leg(vec3 p,float pivot){ p.x+=sign(p.x)*smoothstep(0.,.03,abs(p.x))*smoothstep(pivot+.04,pivot-.05,p.y)*uSplay; float side=clamp(p.x/uHip.z,-1.,1.)*.5+.5, hip=mix(uLeg.y,uLeg.x,side), knee=mix(uLeg.w,uLeg.z,side);
           float ky=pivot*.5, kw=smoothstep(ky+.03,ky-.03,p.y)*knee; vec2 q=vec2(p.y-ky,p.z-uHip.y); float c=cos(kw),s=sin(kw); if(p.y<ky+.03) p.yz=vec2(q.x*c-q.y*s+ky,q.x*s+q.y*c+uHip.y);
           float w=smoothstep(pivot+.05,pivot-.05,position.y)*hip; q=vec2(p.y-pivot,p.z-uHip.y); c=cos(w); s=sin(w); p.yz=vec2(q.x*c-q.y*s+pivot,q.x*s+q.y*c+uHip.y); return p; }`)
@@ -8354,46 +8364,63 @@ function SOLID_CORE(THREE,IMG){
         #else
           float ph=modelMatrix[3].x*.7+modelMatrix[3].z;
         #endif
-        vNw=normalize(nm*normal); transformed.x+=uSway*position.y*position.y*sin(uT*1.5+ph); transformed.z+=uSway*.6*position.y*position.y*sin(uT*1.1+ph*1.7);
+        vNw=normalize(nm*normal); { vec3 q=cameraPosition-modelMatrix[3].xyz; vec2 v=vec2(dot(nm[0],q),dot(nm[2],q)); vTurn=abs(v.x)/max(length(v),.0001); } transformed.x+=uSway*position.y*position.y*sin(uT*1.5+ph); transformed.z+=uSway*.6*position.y*position.y*sin(uT*1.1+ph*1.7);
         #ifdef USE_INSTANCING
           vWp=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
         #else
           vWp=(modelMatrix*vec4(transformed,1.)).xyz;
         #endif`);
       sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
-        varying vec3 vP0; varying vec3 vN0; varying vec3 vNw; varying vec3 vWp; uniform vec3 uEye; uniform vec3 uMe; uniform float uHole; uniform float uGhost; uniform float uSee; uniform sampler2D tF; uniform sampler2D tB; uniform sampler2D tS; uniform vec4 aF; uniform vec4 aB; uniform vec4 aS; uniform vec2 uCut; uniform float uFade; uniform float uSide; uniform float uSoft;
+        varying vec3 vP0; varying vec3 vN0; varying vec3 vNw; varying vec3 vWp; uniform vec3 uEye; uniform vec3 uMe; uniform float uHole; uniform float uGhost; uniform float uSee; uniform sampler2D tF; uniform sampler2D tB; uniform sampler2D tS; uniform vec4 aF; uniform vec4 aB; uniform vec4 aS; uniform vec2 uCut; uniform float uFade; uniform float uSide; uniform float uSoft; uniform vec3 uFace; varying float vTurn;
         vec3 pic(sampler2D t,vec4 a,float q){ return texture2D(t,clamp(vec2(q*a.x+a.y,vP0.y*a.z+a.w),.004,.996)).rgb; }`)
         .replace('#include <map_fragment>',`
+          vec3 cF=pic(tF,aF,vP0.x), cB=pic(tB,aB,vP0.x), cS=pic(tS,aS,vP0.z);   // read before any if: inside one the sharpness is guessed wrongly and draws dark lines
           { float g=uGhost; if(uSee*uHole>0.){ vec3 d=uMe-uEye, r=vWp-uEye; float L=length(d), t=dot(r,d)/L; if(t<L-1.2){ float R=uHole*(.45+.55*max(0.,t/L)); g=max(g,.88*smoothstep(R,R*.62,length(r-d*(t/L)))); } }
             if(g>0.){ vec2 q=mod(floor(gl_FragCoord.xy),4.); float b0=mod(q.x+q.y*2.+mod(q.y,2.)*1.,4.), b=(mod(q.x*2.+q.y*3.,4.)*4.+b0+.5)/16.; if(b<g) discard; } }
           { vec3 n=normalize(vN0); float b=smoothstep(.1,-.1,n.z)*smoothstep(uCut.x-.03,uCut.x+.03,vP0.y);
-          float f=abs(n.z), sd=abs(n.x)*uSide; float w=smoothstep(-uSoft,uSoft,sd-f)*smoothstep(uCut.y-.03,uCut.y+.03,vP0.y);
-          vec3 c=pic(tF,aF,vP0.x); if(b>0.) c=mix(c,pic(tB,aB,vP0.x),b); if(w>0.) c=mix(c,pic(tS,aS,vP0.z),w);
+          float f=abs(n.z), sd=abs(n.x)*uSide; float side=smoothstep(.715,.745,vTurn); if(uFace.z>0.) f+=.55*abs(n.y)*smoothstep(uFace.y-.05,uFace.y+.02,vP0.z)*(1.-side);   // under the chin: the front picture, not half of each
+          float w=smoothstep(-uSoft,uSoft,sd-f);
+          /* a face has one pair of eyes: seen from the front it is the front picture, seen from the side it is the profile, never both */
+          if(uFace.z>0.){ float hd=smoothstep(uFace.x-.03,uFace.x+.03,vP0.y)*smoothstep(uFace.y-.03,uFace.y+.03,vP0.z); w=mix(w,mix(smoothstep(-.06,.06,abs(n.x)*.5-f),smoothstep(-.1,.1,abs(n.x)*mix(2.6,60.,smoothstep(.84,.96,vTurn))+.12*smoothstep(.84,.96,vTurn)-f),side),hd); }
+          w*=smoothstep(uCut.y-.03,uCut.y+.03,vP0.y);
+          vec3 c=mix(mix(cF,cB,b),cS,w);
           vec3 L=normalize(vec3(.45,.75,.5)); float d=dot(normalize(vNw),L)*.5+.5; c*=mix(.74,1.07,smoothstep(.1,.95,d)); diffuseColor.rgb*=c; diffuseColor.a*=uFade; }`); };
-    m.customProgramCacheKey=()=>'solid3'; return m; }
+    m.customProgramCacheKey=()=>'solid8'; return m; }
 
   /* ---- three kinds of shape. Each gives {geo,mat,half} ---- */
   const widest=(rs,lo,hi)=>rs.reduce((m,R,j)=>{ const y=(j+.5)/rs.length, q=span(R); return q&&y>=lo&&y<=hi?Math.max(m,q[1]-q[0]):m; },0);
+  /* the depth changes softly from row to row (no ledges under hair and sleeves) */
+  const even=R=>{ const q=R.map(span); return q.map((v,j)=>{ if(!v) return []; let a=0,b=0,n=0; for(let k=-3;k<=3;k++){ const u=q[j+k]; if(!u||Math.abs(u[0]-v[0])+Math.abs(u[1]-v[1])>.06) continue; const w=4-Math.abs(k);   // a real step (chin over neck) stays
+       a+=u[0]*w; b+=u[1]*w; n+=w; } return [[a/n,b/n]]; }); };
   /* a person or an animal. back / side: whole figures (s=1) or seated ones, whose upper half fits once the heads are the same size */
-  function person(f,b,sd,o={}){ const N=Math.round((o.N||52)*LITE), F=rows(f,N), S=sd&&rows(sd,N), head=widest(F,.68,1);
+  function person(f,b,sd,o={}){ const N=Math.round((o.N||52)*LITE), F=rows(f,N), S=sd&&even(rows(sd,N)), head=widest(F,.68,1);
     const sb=b?(o.seated?head/widest(rows(b,N),.62,1):1):1, ss=sd?(o.seated?sb:1):1, cut=o.seated?.4:o.cut||0, zc=sd?midOf(S,o.seated?.4:.3,.62)*1:0, hip=o.hip||.3;
-    const side=y=>{ if(!S||y<cut) return null; const j=Math.round((1-(1-y)/ss)*N-.5); return span(S[Math.max(0,Math.min(N-1,j))]); };
-    const deep=(y,a)=>{ const q=side(y), low=y<hip; const shoe=y<.075, own=low?[shoe?a*1.55:Math.min(a*1.08,.085),shoe?a*.45:0]:[Math.min(a*.8,.2),0]; if(!q||(low&&!o.animal)) return own;
-      let z0=(q[0]-zc)*ss, z1=(q[1]-zc)*ss; if(!o.animal&&y<.64) z1=Math.min(z1,z0+.3,.17);   // arms and books do not make the body deep
-      const B=(z1-z0)/2, c=(z1+z0)/2, r=o.animal?9:1.22, g=a*r<B?[a*Math.min(r,1.05),a<.05?c*.2:c*.55]:[B,c]; if(o.animal) return g;
+    /* the neck: the narrowest row under the face (only the piece in the middle, not the hair beside it) */
+    let neck=.6; { let m=9; F.forEach((R,j)=>{ const y=(j+.5)/N, q=R.find(u=>u[0]<.02&&u[1]>-.04)||span(R); if(q&&y>.5&&y<.74&&q[1]-q[0]<m-.004){ m=q[1]-q[0]; neck=y; } });
+      if(m>.2&&S){ let z=9, lo=neck, up=.03, at=0; const y=j=>1-(1-(j+.5)/N)*ss, q=S.map(span); for(let j=0;j<N-1;j++){ if(!q[j]||!q[j+1]) continue; if(y(j)>.54&&y(j)<.7&&q[j+1][1]-q[j][1]>up){ up=q[j+1][1]-q[j][1]; at=y(j); } if(y(j)>.56&&y(j)<.665&&q[j][1]<z-.004){ z=q[j][1]; lo=y(j); } } neck=at||lo; } }   // long hair hides the neck from the front: then it is where the chin sticks out in the side picture
+    /* something held up before the face in the side picture (a flag) is not part of the head */
+    const held=!o.animal&&S&&S.some((R,j)=>{ const a=span(R), b=S[j+1]&&span(S[j+1]), y=(j+.5)/N; return a&&b&&y>.54&&y<.7&&b[1]-a[1]>.12; });
+    const side=y=>{ if(!S||y<cut) return null; const j=Math.max(0,Math.min(N-1,Math.round((1-(1-y)/ss)*N-.5))); for(const k of [0,-1,1,-2,2,-3,-4]){ const q=S[j+k]&&span(S[j+k]); if(q) return q; } return null; };   // a row the side picture lacks (the very top) copies its neighbour
+    const deep=(y,a,j_,cx)=>{ const q=side(y), low=y<hip; const shoe=y<.075, own=low?[shoe?a*1.55:Math.min(a*1.08,.085),shoe?a*.45:0]:[Math.min(a*.8,.2),0]; if(!q||(low&&!o.animal)) return own;
+      let z0=(q[0]-zc)*ss, z1=(q[1]-zc)*ss; if(held) z1=Math.min(z1,z0<0?.19:z1); if(!o.animal){ const k=Math.max(0,Math.min(1,(y-neck)/.02)); const u=Math.min(z1,.17); z0=Math.max(z0,u-.3)*(1-k)+z0*k; z1=u*(1-k)+z1*k; }   // arms, books and hanging hair do not make the body deep
+      const B=(z1-z0)/2, c=(z1+z0)/2, r=o.animal?9:1.22, g=a*r<B?[a*Math.min(r,1.05),!o.animal&&y>neck?(y>neck+.14?c:z1-a*Math.min(r,1.05)):a<.05?c*.2:c*.55]:[B,c]; if(o.animal) return g;
+      if(Math.abs(cx||0)>Math.max(a,.1)&&y>neck-.12) g[1]*=y>neck?0:(neck-y)/.12;   // hair hanging beside the face stays beside it, in one piece down to its tip
       const k=Math.max(0,Math.min(1,(y-Math.max(cut,hip))/.14)); return [own[0]+(g[0]-own[0])*k, own[1]+(g[1]-own[1])*k]; };
     const half=Math.max(...F.map(R=>{ const q=span(R); return q?Math.max(-q[0],q[1]):0; })), zz=S?S.map(span).filter(Boolean):[[-.2,.2]], zlo=Math.min(-.16,...zz.map(q=>(q[0]-zc)*ss)), zhi=Math.max(.2,...zz.map(q=>(q[1]-zc)*ss));
     const geo=carve(F,N,deep,2.3,o.smooth||[.5,.5,-.3,.5],half,zlo,zhi);
-    return {geo,half,hip,fh:f.fh,mat:()=>paint({f:{p:f},b:b?{p:b,s:sb,cut:o.seated?.42:-1}:{p:f},s:sd?{p:sd,s:ss,off:zc,cut:o.animal?-1:Math.max(cut+.03,hip+.04)}:null,hip,side:sd?o.side:0})}; }
+    return {geo,half,hip,fh:f.fh,mat:()=>paint({f:{p:f},b:b?{p:b,s:sb,cut:o.seated?.42:-1}:{p:f},s:sd?{p:sd,s:ss,off:zc,cut:o.animal?-1:Math.max(cut+.03,hip+.04)}:null,hip,side:sd?o.side:0,face:sd?[o.animal?.42:neck+.01,(midOf(S,.66,.95)-zc)*ss-(o.animal?0:.02),1]:null})}; }
   /* a flag whose thin pole is too small to carve would hang in the air: only what is joined to the ground stays */
   function grounded(F){ const ok=F.map((R,j)=>R.map(()=>j<3)), N=F.length, meet=(a,b)=>a[0]<b[1]+.012&&b[0]<a[1]+.012, pull=(j,i)=>F[j].forEach((s,k)=>{ if(!ok[j][k]&&F[i].some((q,n)=>ok[i][n]&&meet(s,q))) ok[j][k]=true; });
     for(let n=0;n<4;n++){ for(let j=1;j<N;j++) pull(j,j-1); for(let j=N-2;j>=0;j--) pull(j,j+1); } return F.map((R,j)=>R.filter((_,k)=>ok[j][k])); }
   /* a building, a gate, a bench: a box that gets shallower where the outline gets narrower (roofs). D = depth against the height */
   function block(f,o={}){ const N=Math.round((o.N||46)*LITE), F=grounded(rows(f,N,o.gap||.05)), mx=widest(F,0,1)/2, fill=o.fill===undefined?.16:o.fill, D=o.D||mx;
     if(fill){ const k=Math.round(fill*N), u=F.slice(k,k+4).map(span).filter(Boolean); if(u.length){ const q=[Math.min(...u.map(v=>v[0])),Math.max(...u.map(v=>v[1]))]; for(let j=0;j<k;j++) F[j]=[q]; } }
+    let wide=mx;
+    /* wall: from the eaves down the sides stay straight, however the painted outline runs */
+    if(o.wall){ const wd=F.map(R=>{ const q=span(R); return q?Math.max(-q[0],q[1]):0; }), top=wd.reduce((m,v,j)=>v>mx*.86?j:m,0), m=wd.slice(0,top+1).sort((a,b)=>a-b)[Math.floor(top*.35)]; for(let j=0;j<=top;j++) F[j]=[[-m,m]]; wide=m; }
     const t=o.taper===undefined?1:o.taper, deep=(y,a)=>[D*(1-t+t*Math.min(1,(o.whole?1:a/mx)))*(o.bulge&&y<o.bulge?1.08:1),0];
     const geo=carve(F,N,o.deep||deep,o.p||13,o.smooth||[.35,.35],mx+.01,-D*1.1,D*1.1);
-    return {geo,half:mx,D,mat:()=>paint({f:{p:f},b:{p:f,flip:1},s:{p:f,sx:D/mx},side:o.side===undefined?.97:o.side,see:1,soft2:.035})}; }
+    return {geo,half:mx,wide,D,mat:()=>paint({f:{p:f},b:{p:f,flip:1},s:o.sp?{p:o.sp,sx:2*D/o.sp.asp}:{p:f,sx:D/mx},side:o.side===undefined?.97:o.side,see:1,soft2:.035})}; }
   /* thin things with several arms (a lamp with lanterns, a table with chairs): every painted piece is round by itself */
   function round(f,o={}){ const N=Math.round((o.N||40)*LITE), F=grounded(rows(f,N,.02)), mx=Math.max(...F.map(R=>{ const q=span(R); return q?Math.max(-q[0],q[1]):0; })), top=o.max||.14;
     return {geo:carve(F,N,(y,a,j,cx)=>[Math.min(a*(o.k||1),top),0],2.2,o.smooth||[.4,.4],mx+.01,-top,top),half:mx,mat:()=>paint({f:{p:f},b:{p:f,flip:1},side:0,see:1})}; }
@@ -8438,7 +8465,7 @@ const SOLID=(()=>{
     const lab=scene.children.find(o=>o.isSprite&&o.userData.yawLab&&o.userData.yawLab.x===p.x&&Math.abs(o.userData.yawLab.z0-c.position.z)<.1);
     add(i,async()=>{ const h=c.userData.h, zc=p.z-c.position.z; let top=h;
       if(id==='shuttle'){ await shuttle(c,zc+.4); top=h*.96; }
-      else{ const f=await pic(IMG[k],id==='cafeteria'?[0,0,1,.7]:null), H=h*f.fh, dome=id==='auditorium', B=(p.d/2+.6)/H; stand(K.block(f,{D:dome?Math.min(B,f.asp/2):B,p:dome?2.6:13,N:48}),f,c,{z:zc}); top=H;
+      else{ const f=await pic(IMG[k],id==='cafeteria'?[0,0,1,.7]:null), H=h*f.fh, dome=id==='auditorium', B=(p.d/2+.6)/H; stand(K.block(f,{D:dome?Math.min(B,f.asp/2):B,N:48,wall:1}),f,c,{z:zc}); top=H;
         if(id==='cafeteria'){ [[0,-9.4,17.4],[1,9.4,18.2],[2,-4.9,21.4]].forEach(([n,x,z])=>{ many(cafe(n),[[p.x+x,0,z,1]],{cast:true}); addCirc(p.x+x,z,1.6); }); } }
       if(lab){ const j=LABY.indexOf(lab); if(j>=0) LABY.splice(j,1); lab.position.set(p.x,top+1.7,p.z); } }); });
   const CAFE=[]; function cafe(n){ if(CAFE[n]) return CAFE[n]; const [c1,c2,c3]=[[0xff7a59,0xfff3da,0xffc94d],[0x3fc1b0,0xfff3da,0xff9fb2],[0xffc94d,0xfff3da,0x4fb7ea]][n%3], P=[],C=[],I=[], col=new THREE.Color();
@@ -8460,7 +8487,14 @@ const SOLID=(()=>{
     const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); geo.setAttribute('color',new THREE.Float32BufferAttribute(C,3)); geo.setIndex(I); geo.computeVertexNormals(); geo.computeBoundingSphere();
     const mt=new THREE.MeshPhongMaterial({vertexColors:true,color:0xb4b4b4,specular:0x332a20,shininess:40,side:THREE.DoubleSide}); mt.onBeforeCompile=q=>{ q.fragmentShader=q.fragmentShader.replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=vColor.rgb*.46;'); }; mt.userData.u={uSway:{value:0},uT:{value:0}};
     return CAFE[n]={geo,half:1,spot:2.7,mat:()=>mt}; }
-  async function shuttle(c,z){ for(const [crop,o] of [[[0,0,.14,1],{round:1}],[[.143,0,.607,1],{d:2.4}],[[.6,0,1,1],{d:4.6}]]){ const f=await pic(IMG.b_shuttle,crop,360), H=c.userData.h*f.fh; stand(o.round?K.round(f,{N:40,max:.1}):K.block(f,{D:o.d*c.userData.h/13.6/H,fill:0,N:42,p:6}),f,c,{z}); } }
+  /* the side of the bus, drawn here: three windows, a cream bumper, two wheels (the painting only shows its front) */
+  function busSide(){ const W=540, H=512, c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d'), R=(a,b,w,h,r,f)=>{ x.fillStyle=f; x.beginPath(); x.roundRect(a,b,w,h,r); x.fill(); }, G=(y0,y1,...k)=>{ const g=x.createLinearGradient(0,y0,0,y1); k.forEach((q,i)=>g.addColorStop(i/(k.length-1),q)); return g; };
+    x.fillStyle=G(0,H,'#ffd23a','#ffc21e','#fdb813','#f5a90c'); x.fillRect(0,0,W,H);
+    for(let i=0;i<3;i++){ const a=46+i*156; R(a-7,147,150,166,34,'#f0a20a'); R(a,154,136,152,28,'#4b4453'); R(a+8,162,120,136,22,G(162,298,'#a9cdec','#7fa9d8','#5f86b8')); x.save(); x.beginPath(); x.roundRect(a+8,162,120,136,22); x.clip(); x.fillStyle='rgba(255,255,255,.3)'; x.beginPath(); x.moveTo(a+20,300); x.lineTo(a+70,150); x.lineTo(a+98,150); x.lineTo(a+48,300); x.fill(); x.restore(); }
+    R(0,352,W,9,0,'#f0a20a'); R(0,430,W,52,0,'#ffe9c6'); R(0,426,W,6,0,'#eec48c'); R(0,482,W,30,0,'#6b5148');
+    [118,422].forEach(u=>{ x.fillStyle='#f0a20a'; x.beginPath(); x.arc(u,452,70,Math.PI,0); x.fill(); [[60,'#4a3a38'],[52,'#5d4a46'],[30,'#ffe9c6'],[12,'#e2b787']].forEach(([r,f])=>{ x.fillStyle=f; x.beginPath(); x.arc(u,456,r,0,7); x.fill(); }); }); return K.cutOut(c,null,512); }
+  async function shuttle(c,z){ for(const [crop,o] of [[[0,0,.14,1],{round:1}],[[.143,0,.607,1],{d:2.4}],[[.6,0,1,1],{d:4.6,bus:1}]]){ const f=await pic(IMG.b_shuttle,crop,o.bus?460:360), H=c.userData.h*f.fh, D=o.d*c.userData.h/13.6/H, q=o.round?K.round(f,{N:40,max:.1}):K.block(f,o.bus?{D,fill:0,N:52,p:7,wall:1,sp:busSide()}:{D,fill:0,N:42,p:6}), m=stand(q,f,c,{z});
+      if(o.bus&&m&&m.add) [-1,1].forEach(s=>{ const e=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),new THREE.MeshLambertMaterial({color:0x6a5d5b,emissive:0x2a2422})); e.scale.set(.045,.085,.04); e.position.set(s*(q.wide+.035),.5,D*.86); m.add(e); }); } }
 
   /* trees, bushes and lamps: light turned shapes */
   const LUMP={t_tree1:[{N:16,seg:16,lump:.07},.012],t_tree2:[{N:16,seg:16,lump:.07},.012],t_tree3:[{N:16,seg:12,lump:.05},.012],t_bush:[{N:8,seg:12,lump:.05},.015],d_lamp:[{N:26,seg:8},0]}, plants={};
@@ -8556,8 +8590,8 @@ flat(10,62,walkMat,0,94.5,.022); [-4.9,4.9].forEach(x=>flat(.35,62,mat(0xf6e3bd)
   const isBaby=k=>/^kid_[fm]1$|newborn/.test(k), sitAt=k=>({2:.29,3:.34,4:.42})[(/^kid_[fm](\d)/.exec(k)||[])[1]]||0, skip=k=>/newborn|^sl_|^ride_/.test(k);
   /* the solid body of a picture name, or null while it is being made */
   function body(k,pri,pet){ if(!k||/^sl_|^ride_/.test(k)||!src(k)) return null; const seated=!has(k+'_b')&&has(k+'_pb'), b=seated?k+'_pb':k+'_b', s=seated?k+'_ps':k+'_s', id=idOf(k)+'|'+idOf(b)+'|'+idOf(s), e=BODY[id]||(BODY[id]={q:null});
-    if(!e.on){ e.on=1; add(pri===undefined?40:pri,async()=>{ const f=await pic(src(k),null,400); if(!f) return; const B=src(b)&&await pic(src(b),null,400), S_=src(s)&&await pic(src(s),null,400), soft=pet||isBaby(k);
-        e.q=K.person(f,B,S_,{seated:seated?1:0,animal:soft?1:0,hip:soft?.05:/^kid_/.test(k)?.235:.3,N:pet?40:52}); e.q.soft=soft; e.q.sit=sitAt(k)||e.q.hip; }); } return e.q; }
+    if(!e.on){ e.on=1; add(pri===undefined?40:pri,async()=>{ const px=isMobile?400:480, f=await pic(src(k),null,px); if(!f) return; const B=src(b)&&await pic(src(b),null,px), S_=src(s)&&await pic(src(s),null,px), soft=pet||isBaby(k);
+        e.q=K.person(f,B,S_,{seated:seated?1:0,animal:soft?1:0,hip:soft?.05:/^kid_/.test(k)?.235:.3,N:pet?52:64}); e.q.soft=soft; e.q.back=!!B; e.q.sit=sitAt(k)||e.q.hip; }); } return e.q; }
   const face=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b)), V=new THREE.Vector3();
   const list=window.SPR3||[]; window.SPR3={push:g=>list.push(g)};
   function act(g,t,dt){ const u=g.userData, c=u.card; if(!c||!c.userData) return; const a=u.s3||(u.s3={yaw:0,amp:0,ph:Math.random()*6,x:0,z:0,at:0,q:null,h:null});
@@ -8573,6 +8607,7 @@ flat(10,62,walkMat,0,94.5,.022); [-4.9,4.9].forEach(x=>flat(.35,62,mat(0xf6e3bd)
     a.idle=mv?0:(a.idle||0)+dt; const H=c.userData.h*q.fh, U=a.h.material.userData.u, sit=u.sit;
     let to=mv?Math.atan2(dx,dz):inR?roomAz:camYaw; if(!mv&&u.look3!==undefined) to=u.look3;
     if(sit){ to=sit.q.r; a.yaw=to; } else if(mv||a.idle>.7) a.yaw+=face(to,a.yaw)*(1-Math.exp(-dt*(mv?10:4)));
+    if(!q.back&&!inR&&!sit){ const c0=Math.atan2(cam.position.x-V.x,cam.position.z-V.z); a.yaw=c0+Math.max(-.9,Math.min(.9,face(a.yaw,c0))); }   // nobody painted the back: never show a second face there
     const s=Math.sin(a.ph), br=Math.sin(t*2.1+a.x)*.008;
     a.h.scale.set(H,H*(1+br*(1-a.amp)),H); a.h.rotation.set((q.soft?s*.07:.08)*a.amp,a.yaw-g.rotation.y,(q.soft?0:s*.035)*a.amp);
     if(sit){ const h=sit.h*q.fh; a.h.scale.setScalar(h); a.h.position.set(0,-q.hip*h+.1,0); U.uLeg.value.set(-1.45,-1.45,1.35,1.35); if(sit.m) sit.m.visible=false; return; }
@@ -8592,7 +8627,7 @@ flat(10,62,walkMat,0,94.5,.022); [-4.9,4.9].forEach(x=>flat(.35,62,mat(0xf6e3bd)
   function child(van){ if(!FAM||race||GM.mode==='duo') return null; const n=FAM.child()||(van&&FAM.uniKid()?{h:FAM.kidH()}:null), k=n&&FAM.rideKid(); return k&&has(k)?{k,h:n.h||FAM.kidH(),baby:FAM.kidStage()<2}:null; }
 
   /* a slow phone or tablet draws fewer pixels instead of stuttering */
-  { let n=0, sum=0, last=0, top=renderer.getPixelRatio(), low=Math.min(top,.85); const tick=now=>{ requestAnimationFrame(tick); const d=now-last; last=now; if(document.hidden||mode!=='play'||CINE.busy||jobs.length||busy||d>400||d<=0){ n=sum=0; return; } n++; sum+=d; if(n<90) return; const avg=sum/n, r=renderer.getPixelRatio(); n=sum=0;
+  { let n=0, sum=0, last=0, top=renderer.getPixelRatio(), low=Math.min(top,1); const tick=now=>{ requestAnimationFrame(tick); const d=now-last; last=now; if(document.hidden||mode!=='play'||CINE.busy||jobs.length||busy||d>400||d<=0){ n=sum=0; return; } n++; sum+=d; if(n<90) return; const avg=sum/n, r=renderer.getPixelRatio(); n=sum=0;
       if(avg>30&&r>low+.01) renderer.setPixelRatio(Math.max(low,r*.82)); else if(avg>42&&renderer.shadowMap.autoUpdate){ renderer.shadowMap.autoUpdate=false; setInterval(()=>{ renderer.shadowMap.needsUpdate=true; },400); } }; requestAnimationFrame(tick); }
 
   return {K,body,rider,child,gate,jobs,add,many,plant,pic,src:D,get left(){ return jobs.length+(busy?1:0); },
